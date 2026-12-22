@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as fs from 'node:fs'
-import * as path from 'node:path'
-import { getBrain, scanBrainFiles } from '@/lib/local-data'
+import { getBrain, resolveBrainFile, scanBrainFiles } from '@/lib/local-data'
 import { isExecutionPlanFile } from '@/lib/execution-plan-parser'
 
 export async function PATCH(
@@ -35,8 +34,8 @@ export async function PATCH(
     return NextResponse.json({ error: 'No execution plan found' }, { status: 404 })
   }
 
-  const fullPath = path.join(brainPath, execFile.path)
   try {
+    const fullPath = resolveBrainFile(brainPath, execFile.path)
     let content = fs.readFileSync(fullPath, 'utf8')
 
     // Parse step index from stepId (format: "step-N")
@@ -92,7 +91,7 @@ export async function PATCH(
 
     return NextResponse.json({ ok: true })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to update step'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('Failed to update step:', err)
+    return NextResponse.json({ error: 'Failed to update step' }, { status: 500 })
   }
 }

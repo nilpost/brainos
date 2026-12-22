@@ -1,3 +1,5 @@
+> **About this fork.** BrainOS is my deployment of [BrainTree OS](https://github.com/brain-tree-dev/brain-tree-os), an open-source project by its original authors (MIT). The viewer is their work. I added a brain describing my own AI tooling (`brain/`), a Docker image, a hosting blueprint and an automated image build, and access control for running the viewer on a network. My notes are in [BRAINOS.md](BRAINOS.md); the original README follows.
+
 <div align="center">
 
 <img src="packages/web/public/logo.png" alt="BrainTree OS" width="180" />

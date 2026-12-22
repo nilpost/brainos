@@ -18,5 +18,11 @@ services:
       # Brain content committed in the repo (relative to repo root at runtime).
       - key: BRAIN_PATH
         value: ./brain
+      # Public, read-only viewer: no edits and no chat. To require a password
+      # instead, set BRAINTREE_ACCESS_TOKEN in the Render dashboard.
+      - key: BRAINTREE_HOST
+        value: 0.0.0.0
+      - key: BRAINTREE_PUBLIC_READONLY
+        value: "true"
       - key: NODE_VERSION
         value: "22"

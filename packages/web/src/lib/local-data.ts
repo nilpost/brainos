@@ -278,24 +278,35 @@ export function getHandoffs(brainPath: string, files: BrainFile[]): Handoff[] {
 
 // ── File content reading ─────────────────────────────
 
-export function readBrainFile(brainPath: string, filePath: string): string {
-  // Security: ensure the file is within the brain directory
-  const resolved = path.resolve(brainPath, filePath)
-  if (!resolved.startsWith(path.resolve(brainPath))) {
+/**
+ * Resolves a path inside a brain, or throws. Only existing Markdown files whose
+ * real location (after following symlinks) is inside the brain are accepted.
+ */
+export function resolveBrainFile(brainPath: string, filePath: string): string {
+  const root = fs.realpathSync(brainPath)
+  const requested = path.resolve(root, filePath)
+  assertInside(root, requested)
+  if (path.extname(requested) !== '.md') throw new Error('Not a Markdown file')
+
+  const real = fs.realpathSync(requested)
+  assertInside(root, real)
+  if (path.extname(real) !== '.md') throw new Error('Not a Markdown file')
+  return real
+}
+
+function assertInside(root: string, target: string): void {
+  const relative = path.relative(root, target)
+  if (relative === '' || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error('Path traversal detected')
   }
+}
 
-  return fs.readFileSync(resolved, 'utf8')
+export function readBrainFile(brainPath: string, filePath: string): string {
+  return fs.readFileSync(resolveBrainFile(brainPath, filePath), 'utf8')
 }
 
 export function writeBrainFile(brainPath: string, filePath: string, content: string): void {
-  // Security: ensure the file is within the brain directory
-  const resolved = path.resolve(brainPath, filePath)
-  if (!resolved.startsWith(path.resolve(brainPath))) {
-    throw new Error('Path traversal detected')
-  }
-
-  fs.writeFileSync(resolved, content, 'utf8')
+  fs.writeFileSync(resolveBrainFile(brainPath, filePath), content, 'utf8')
 }
 
 // ── Demo brain path ──────────────────────────────────

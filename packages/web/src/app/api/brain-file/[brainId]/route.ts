@@ -29,8 +29,9 @@ export async function GET(
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to read file'
-    return new NextResponse(message, { status: 404 })
+    // File system errors contain absolute paths: log them, don't return them.
+    console.error('Failed to read brain file:', err)
+    return new NextResponse('File not found', { status: 404 })
   }
 }
 
@@ -65,7 +66,7 @@ export async function PATCH(
     writeBrainFile(brain.path, body.path, body.content)
     return new NextResponse('OK', { status: 200 })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to write file'
-    return new NextResponse(message, { status: 500 })
+    console.error('Failed to write brain file:', err)
+    return new NextResponse('Failed to write file', { status: 500 })
   }
 }

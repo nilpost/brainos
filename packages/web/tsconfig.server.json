@@ -11,5 +11,5 @@
     "declaration": false
   },
   "include": ["src/server/**/*.ts", "src/lib/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/**/*.test.ts"]
 }

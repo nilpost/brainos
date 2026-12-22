@@ -8,10 +8,12 @@ import * as fs from 'fs'
 import * as os from 'os'
 import { startWatcher } from './watcher'
 import { addGlobalListener } from './global-watcher'
-import { getBrain } from '../lib/local-data'
+import { getBrain, getDemoBrainPath } from '../lib/local-data'
+import { agentEnv, checkSocket, guardRequest, loadAccessPolicy } from './access'
 
 const dev = process.env.NODE_ENV !== 'production'
 const port = parseInt(process.env.PORT || '3000', 10)
+const policy = loadAccessPolicy(process.env)
 
 // __dirname is packages/web/src/server, project root is two levels up
 const projectRoot = path.resolve(__dirname, '..', '..')
@@ -116,8 +118,10 @@ function handleClaudeEvent(ws: WebSocket, event: Record<string, unknown>, reques
 }
 
 // Detect Claude binary at startup
-claudeBinaryPath = findClaudeBinary()
-if (claudeBinaryPath) {
+claudeBinaryPath = policy.allowChat ? findClaudeBinary() : null
+if (!policy.allowChat) {
+  console.log('> Brain Chat is disabled on this server.')
+} else if (claudeBinaryPath) {
   console.log(`> Claude Code CLI found at: ${claudeBinaryPath}`)
 } else {
   console.log('> Claude Code CLI not found. Brain Chat will be unavailable.')
@@ -125,11 +129,19 @@ if (claudeBinaryPath) {
 
 app.prepare().then(() => {
   const server = createServer((req, res) => {
+    if (!guardRequest(policy, req, res)) return
     const parsedUrl = parse(req.url ?? '/', true)
     handle(req, res, parsedUrl)
   })
 
-  const wss = new WebSocketServer({ server, path: '/ws' })
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    verifyClient: ({ req }, done) => {
+      const { status, message } = checkSocket(policy, req)
+      done(status === 200, status, message)
+    },
+  })
 
   wss.on('connection', (ws) => {
     ws.on('message', (data) => {
@@ -163,7 +175,11 @@ app.prepare().then(() => {
         }
 
         // ── Chat: send message to Claude ────────────
-        if (msg.type === 'chat-request' && msg.message && msg.brainId) {
+        if (msg.type === 'chat-request' && typeof msg.message === 'string' && msg.message && typeof msg.brainId === 'string') {
+          if (!policy.allowChat) {
+            ws.send(JSON.stringify({ type: 'chat-error', error: 'Brain Chat is disabled on this server.', requestId: msg.requestId }))
+            return
+          }
           if (!claudeBinaryPath) {
             ws.send(JSON.stringify({ type: 'chat-error', error: 'Claude Code CLI not found. Install it first.', requestId: msg.requestId }))
             return
@@ -177,8 +193,11 @@ app.prepare().then(() => {
           }
 
           // Resolve brain path for cwd
-          const brain = getBrain(msg.brainId)
-          const cwd = brain?.path || process.cwd()
+          const cwd = msg.brainId === 'demo' ? getDemoBrainPath() : getBrain(msg.brainId)?.path
+          if (!cwd) {
+            ws.send(JSON.stringify({ type: 'chat-error', error: 'Brain not found', requestId: msg.requestId }))
+            return
+          }
 
           // Build the prompt (may include command prefix)
           const prompt = msg.command
@@ -186,18 +205,19 @@ app.prepare().then(() => {
             : msg.message
 
           // Spawn Claude CLI
-          const env = { ...process.env }
-          // Unset CLAUDECODE to avoid nested agent issues
-          delete env.CLAUDECODE
-
           const child = spawn(claudeBinaryPath, [
-            '-p', prompt,
+            '-p',
             '--output-format', 'stream-json',
           ], {
             cwd,
-            env,
-            stdio: ['ignore', 'pipe', 'pipe'],
+            env: agentEnv(process.env),
+            stdio: ['pipe', 'pipe', 'pipe'],
           })
+
+          // Sent over stdin so a prompt that starts with "-" cannot be read as
+          // a command-line option.
+          child.stdin?.on('error', () => {})
+          child.stdin?.end(prompt)
 
           activeChats.set(ws, child)
 
@@ -295,8 +315,8 @@ app.prepare().then(() => {
     })
   })
 
-  server.listen(port, () => {
-    console.log(`> BrainTree OS running at http://localhost:${port}`)
+  server.listen(port, policy.host, () => {
+    console.log(`> BrainTree OS running at http://${policy.mode === 'local' ? 'localhost' : policy.host}:${port} (${policy.mode} access)`)
   })
 
   const shutdown = () => {

@@ -12,9 +12,10 @@ export async function GET() {
   const colorMap = buildDepartmentColorMap(demoFiles)
   const rootFolderColors = Array.from(rootFolders).sort().map((f) => colorMap.get(f) ?? '#64748B')
 
+  // Absolute paths on this machine stay on the server.
+  const { path: _demoPath, ...demoInfo } = DEMO_BRAIN
   const demo = {
-    ...DEMO_BRAIN,
-    path: demoBrainPath,
+    ...demoInfo,
     fileCount: demoFiles.length,
     departmentCount: rootFolders.size,
     agentCount: demoFiles.filter((f) => f.path.startsWith('.claude/agents/')).length,
@@ -27,8 +28,9 @@ export async function GET() {
     const files = scanBrainFiles(brain.path)
     const folders = new Set(files.filter((f) => f.path.includes('/')).map((f) => f.path.split('/')[0]))
     const cMap = buildDepartmentColorMap(files)
+    const { path: _path, ...info } = brain
     return {
-      ...brain,
+      ...info,
       fileCount: files.length,
       departmentCount: folders.size,
       agentCount: files.filter((f) => f.path.startsWith('.claude/agents/')).length,

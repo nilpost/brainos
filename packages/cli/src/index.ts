@@ -184,7 +184,7 @@ async function main() {
         cwd: webDir,
       })
     } else {
-      child = spawn('npx', ['next', 'start', '-p', String(port)], {
+      child = spawn('npx', ['next', 'start', '-H', '127.0.0.1', '-p', String(port)], {
         env: { ...process.env, PORT: String(port) },
         stdio: 'inherit',
         cwd: webDir,

@@ -40,13 +40,14 @@
 - **Cloudflare = DNS only** (the domain's nameservers are on Cloudflare). It does
   **not** host the app.
 - **Obsidian rejected for hosting** — Obsidian Publish is $8–10/mo. Cost target is **$0**.
-- **Kept as an unmodified fork** with an `upstream` remote, and **all our changes
-  are additive files** (new paths only, no edits to upstream source) so
-  `git merge upstream/main` stays conflict-free. This satisfies "dynamic, stays in
-  sync with the original."
+- **Fork with an `upstream` remote.** Deployment files are additive. Since
+  2026-12-22 there are also security fixes inside `packages/` (access control and
+  path checks, see `audit.md`), so an upstream merge can conflict there: keep our
+  `guardRequest`, `checkSocket` and `resolveBrainFile` calls.
 - **Public repo + fully public site** (user's choice). The deployed site exposes
-  the brain content to anyone with the URL; there is no built-in auth. If that
-  changes, gate the domain with **Cloudflare Access** (free) — not yet done.
+  the brain content to anyone with the URL, read-only and without chat
+  (`BRAINTREE_PUBLIC_READONLY=true`). To require a password instead, set
+  `BRAINTREE_ACCESS_TOKEN` (24+ characters).
 
 ---
 
@@ -67,8 +68,8 @@ brain/                         ← the "Claude OS" brain content (32 markdown fi
   Handoffs/ Execution-Plan.md
 ```
 
-Nothing under `packages/`, `demo/`, `scripts/`, or upstream's `.github/workflows/{ci,release}.yml`
-was modified.
+Nothing under `demo/` or `scripts/` was modified. `packages/` carries the security
+fixes described in `audit.md`.
 
 ### How brain registration works (the one non-obvious piece)
 The viewer lists brains from `~/.braintree-os/brains.json` (see
@@ -187,3 +188,15 @@ The content generator used to bootstrap v1 lived in the session scratchpad
 
 **References:** repo `nilpost/brainos` · upstream `brain-tree-dev/brain-tree-os` ·
 domain `BrainOs.postiusgroup.com` · image `ghcr.io/nilpost/brainos:latest`.
+
+---
+
+## 11. Access settings
+
+| Variable | Effect |
+|---|---|
+| `BRAINTREE_HOST` | Address to listen on. Default `127.0.0.1`: this machine only. Any other address needs one of the next two. |
+| `BRAINTREE_ACCESS_TOKEN` | Password for every page, API call and socket (any user name). 24+ characters. |
+| `BRAINTREE_PUBLIC_READONLY=true` | Anyone can read every registered brain; no edits, no chat. Ignored when a token is set. |
+| `BRAINTREE_ALLOW_WRITES=true` | With a token: allow edits. |
+| `BRAINTREE_ALLOW_CHAT=true` | With a token: allow chat, which runs the Claude CLI on the server. |
