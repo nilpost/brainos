@@ -1,8 +1,10 @@
 name: Release
 
+# Manual only. The npm package `brain-tree-os` belongs to the upstream project
+# (brain-tree-ai), so publishing from this repo fails on every push to main.
+# Rename the package and add an NPM_TOKEN secret before turning the push trigger back on.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
